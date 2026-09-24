@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsMulti — Multi-Session WhatsApp for Node.js</title>
+    <meta name="description" content="A powerful Node.js library for managing multiple WhatsApp Web sessions. Built on Baileys with flexible storage, real-time events, and TypeScript support.">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            200: '#ddd6fe',
+                            300: '#c4b5fd',
+                            400: '#a78bfa',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            800: '#5b21b6',
+                            900: '#4c1d95',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        /* Ambient background glow */
+        .bg-glow {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .bg-glow::before {
+            content: '';
+            position: absolute;
+            top: -30%;
+            left: -10%;
+            width: 60%;
+            height: 60%;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.08) 0%, transparent 70%);
+            animation: drift 20s ease-in-out infinite;
+        }
+        .bg-glow::after {
+            content: '';
+            position: absolute;
+            bottom: -20%;
+            right: -10%;
+            width: 50%;
+            height: 50%;
+            background: radial-gradient(circle, rgba(124, 58, 237, 0.06) 0%, transparent 70%);
+            animation: drift 25s ease-in-out infinite reverse;
+        }
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(40px, 20px); }
+        }
+
+        /* Subtle grid pattern on hero */
+        .grid-pattern {
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        /* Card hover glow */
+        .card-glow {
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card-glow:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 0 40px -12px rgba(139, 92, 246, 0.25);
+        }
+
+        /* Code block custom scrollbar */
+        .code-block::-webkit-scrollbar {
+            height: 6px;
+        }
+        .code-block::-webkit-scrollbar-track {
+            background: #0f172a;
+            border-radius: 3px;
+        }
+        .code-block::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+
+        /* Install command copy animation */
+        .copy-btn {
+            transition: all 0.2s ease;
+        }
+        .copy-btn:hover {
+            color: #a78bfa;
+        }
+
+        /* Syntax highlighting */
+        .syn-keyword { color: #c4b5fd; }
+        .syn-string { color: #86efac; }
+        .syn-comment { color: #64748b; }
+        .syn-func { color: #93c5fd; }
+        .syn-type { color: #fbbf24; }
+        .syn-const { color: #f0abfc; }
+        .syn-punct { color: #94a3b8; }
+
+        /* Fade-in animation */
+        .fade-up {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .fade-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Badge pulse */
+        .pulse-dot {
+            animation: pulse-anim 2s ease-in-out infinite;
+        }
+        @keyframes pulse-anim {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased">
+
+    <!-- Background glow -->
+    <div class="bg-glow"></div>
+
+    <!-- Navbar -->
+    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-xl">
+        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+            <a href="#" class="flex items-center gap-3 group">
+                <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-sm group-hover:bg-brand-500 transition-colors">
+                    W
+                </div>
+                <span class="font-semibold text-lg tracking-tight">WhatsMulti</span>
+            </a>
+            <div class="flex items-center gap-6">
+                <a href="#features" class="text-sm text-slate-400 hover:text-slate-100 transition-colors hidden sm:block">Features</a>
+                <a href="#quickstart" class="text-sm text-slate-400 hover:text-slate-100 transition-colors hidden sm:block">Quick Start</a>
+                <a href="#install" class="text-sm text-slate-400 hover:text-slate-100 transition-colors hidden sm:block">Install</a>
+                <a href="https://github.com/DutaKey/WhatsMulti" target="_blank" rel="noopener noreferrer"
+                   class="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-100 transition-colors">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                    <span class="hidden sm:inline">GitHub</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative min-h-screen flex items-center grid-pattern pt-16">
+        <div class="relative z-10 max-w-6xl mx-auto px-6 py-24 md:py-32">
+            <div class="max-w-3xl">
+                <!-- Badge -->
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-brand-500/30 bg-brand-500/10 text-brand-300 text-xs font-medium mb-8">
+                    <span class="w-1.5 h-1.5 rounded-full bg-brand-400 pulse-dot"></span>
+                    Open Source &middot; MIT Licensed
+                </div>
+
+                <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.1] mb-6">
+                    Multi-session<br>
+                    <span class="bg-gradient-to-r from-brand-400 via-brand-500 to-brand-600 bg-clip-text text-transparent">WhatsApp</span>
+                    for Node.js
+                </h1>
+
+                <p class="text-lg md:text-xl text-slate-400 leading-relaxed max-w-xl mb-10">
+                    Manage multiple WhatsApp Web sessions with ease. Built on
+                    <a href="https://github.com/WhiskeySockets/Baileys" target="_blank" class="text-brand-400 hover:text-brand-300 transition-colors">Baileys</a>,
+                    with flexible storage, real-time events, and full TypeScript&nbsp;support.
+                </p>
+
+                <!-- Install command -->
+                <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                    <div class="flex items-center gap-3 bg-slate-900/80 border border-slate-700/50 rounded-xl px-5 py-3.5 font-mono text-sm backdrop-blur-sm">
+                        <span class="text-brand-400 select-none">$</span>
+                        <code class="text-slate-300" id="install-cmd">npm install @dutakey/whatsmulti</code>
+                        <button onclick="copyInstall()" class="copy-btn text-slate-500 hover:text-brand-400 ml-2" title="Copy to clipboard">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <a href="https://github.com/DutaKey/WhatsMulti" target="_blank"
+                       class="inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-500 text-white font-medium rounded-xl px-6 py-3.5 transition-all hover:shadow-lg hover:shadow-brand-600/25">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                        View on GitHub
+                    </a>
+                </div>
+
+                <p class="text-xs text-slate-500">Also available via <code class="text-slate-400">yarn add @dutakey/whatsmulti</code></p>
+            </div>
+        </div>
+
+        <!-- Hero gradient accent line -->
+        <div class="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-brand-600/40 to-transparent"></div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="relative z-10 py-24 md:py-32">
+        <div class="max-w-6xl mx-auto px-6">
+            <div class="text-center mb-16 fade-up">
+                <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-4">
+                    Everything you need,
+                    <span class="text-brand-400">out of the box</span>
+                </h2>
+                <p class="text-slate-400 text-lg max-w-2xl mx-auto">
+                    Built for developers who need reliable, scalable WhatsApp integration without the overhead.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+
+                <!-- Feature 1 -->
+                <div class="card-glow group rounded-2xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-7 fade-up">
+                    <div class="w-11 h-11 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5 group-hover:bg-brand-600/25 transition-colors">
+                        <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">Multi-Session Management</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Create, manage, and maintain multiple WhatsApp sessions simultaneously with independent lifecycle control.
+                    </p>
+                </div>
+
+                <!-- Feature 2 -->
+                <div class="card-glow group rounded-2xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-7 fade-up">
+                    <div class="w-11 h-11 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5 group-hover:bg-brand-600/25 transition-colors">
+                        <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">Flexible Storage</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Store sessions locally on disk, in MongoDB for distributed systems, or in memory for ephemeral workloads.
+                    </p>
+                </div>
+
+                <!-- Feature 3 -->
+                <div class="card-glow group rounded-2xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-7 fade-up">
+                    <div class="w-11 h-11 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5 group-hover:bg-brand-600/25 transition-colors">
+                        <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12.75h.008v.008H12v-.008z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">Real-time Events</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        React to messages, connections, QR codes, contacts, and groups in real-time across all sessions.
+                    </p>
+                </div>
+
+                <!-- Feature 4 -->
+                <div class="card-glow group rounded-2xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-7 fade-up">
+                    <div class="w-11 h-11 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5 group-hover:bg-brand-600/25 transition-colors">
+                        <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 6.75h.75v.75h-.75v-.75zM6.75 16.5h.75v.75h-.75v-.75zM16.5 6.75h.75v.75h-.75v-.75zM13.5 13.5h.75v.75h-.75v-.75zM13.5 19.5h.75v.75h-.75v-.75zM19.5 13.5h.75v.75h-.75v-.75zM19.5 19.5h.75v.75h-.75v-.75zM16.5 16.5h.75v.75h-.75v-.75z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">QR Code Authentication</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Automatically generate QR codes for session pairing, with console output or base64 image data for custom UIs.
+                    </p>
+                </div>
+
+                <!-- Feature 5 -->
+                <div class="card-glow group rounded-2xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-7 fade-up">
+                    <div class="w-11 h-11 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5 group-hover:bg-brand-600/25 transition-colors">
+                        <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">Rich Messaging</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Send text, images, videos, documents, stickers, locations, and contacts — all through a unified API.
+                    </p>
+                </div>
+
+                <!-- Feature 6 -->
+                <div class="card-glow group rounded-2xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-7 fade-up">
+                    <div class="w-11 h-11 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5 group-hover:bg-brand-600/25 transition-colors">
+                        <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">TypeScript Native</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Built with TypeScript from the ground up. Full type definitions, autocompletion, and type-safe event handling.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Divider -->
+    <div class="max-w-6xl mx-auto px-6">
+        <div class="h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent"></div>
+    </div>
+
+    <!-- Quick Start Section -->
+    <section id="quickstart" class="relative z-10 py-24 md:py-32">
+        <div class="max-w-6xl mx-auto px-6">
+            <div class="grid lg:grid-cols-2 gap-12 items-start">
+                <div class="fade-up">
+                    <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-4">
+                        Up and running in
+                        <span class="text-brand-400">minutes</span>
+                    </h2>
+                    <p class="text-slate-400 text-lg mb-8 leading-relaxed">
+                        Initialize a client, create a session, and start listening for messages. That's it.
+                    </p>
+
+                    <div class="space-y-5">
+                        <div class="flex items-start gap-4">
+                            <div class="flex-shrink-0 w-8 h-8 rounded-lg bg-brand-600/15 border border-brand-500/20 flex items-center justify-center text-brand-400 text-sm font-bold">1</div>
+                            <div>
+                                <h4 class="font-medium mb-1">Initialize the client</h4>
+                                <p class="text-sm text-slate-400">Configure storage backend and logging level.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-4">
+                            <div class="flex-shrink-0 w-8 h-8 rounded-lg bg-brand-600/15 border border-brand-500/20 flex items-center justify-center text-brand-400 text-sm font-bold">2</div>
+                            <div>
+                                <h4 class="font-medium mb-1">Create & start a session</h4>
+                                <p class="text-sm text-slate-400">Scan the QR code with your WhatsApp app.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-4">
+                            <div class="flex-shrink-0 w-8 h-8 rounded-lg bg-brand-600/15 border border-brand-500/20 flex items-center justify-center text-brand-400 text-sm font-bold">3</div>
+                            <div>
+                                <h4 class="font-medium mb-1">Listen for events</h4>
+                                <p class="text-sm text-slate-400">Handle incoming messages, connection changes, and more.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Code block -->
+                <div class="fade-up">
+                    <div class="rounded-2xl border border-slate-800/60 bg-slate-900/60 backdrop-blur-sm overflow-hidden">
+                        <!-- Tab bar -->
+                        <div class="flex items-center gap-2 px-5 py-3 border-b border-slate-800/60">
+                            <div class="flex gap-1.5">
+                                <div class="w-3 h-3 rounded-full bg-slate-700/80"></div>
+                                <div class="w-3 h-3 rounded-full bg-slate-700/80"></div>
+                                <div class="w-3 h-3 rounded-full bg-slate-700/80"></div>
+                            </div>
+                            <span class="text-xs text-slate-500 ml-2 font-mono">app.ts</span>
+                        </div>
+                        <pre class="code-block overflow-x-auto p-5 text-sm leading-7 font-mono"><code><span class="syn-keyword">import</span> <span class="syn-type">WhatsMulti</span> <span class="syn-keyword">from</span> <span class="syn-string">'@dutakey/whatsmulti'</span><span class="syn-punct">;</span>
+
+<span class="syn-keyword">const</span> <span class="syn-const">client</span> <span class="syn-punct">=</span> <span class="syn-keyword">new</span> <span class="syn-type">WhatsMulti</span><span class="syn-punct">({</span>
+  <span class="syn-func">mongoUri</span><span class="syn-punct">:</span> <span class="syn-string">'mongodb://localhost:27017/mydb'</span><span class="syn-punct">,</span>
+<span class="syn-punct">});</span>
+
+<span class="syn-comment">// Create and start a session</span>
+<span class="syn-keyword">await</span> <span class="syn-const">client</span><span class="syn-punct">.</span><span class="syn-func">createSession</span><span class="syn-punct">(</span><span class="syn-string">'my-session'</span><span class="syn-punct">,</span> <span class="syn-string">'local'</span><span class="syn-punct">,</span> <span class="syn-punct">{</span>
+  <span class="syn-func">printQR</span><span class="syn-punct">:</span> <span class="syn-keyword">true</span><span class="syn-punct">,</span>
+<span class="syn-punct">});</span>
+
+<span class="syn-keyword">await</span> <span class="syn-const">client</span><span class="syn-punct">.</span><span class="syn-func">startSession</span><span class="syn-punct">(</span><span class="syn-string">'my-session'</span><span class="syn-punct">);</span>
+
+<span class="syn-comment">// Listen for incoming messages</span>
+<span class="syn-const">client</span><span class="syn-punct">.</span><span class="syn-func">on</span><span class="syn-punct">(</span><span class="syn-string">'messages.upsert'</span><span class="syn-punct">,</span> <span class="syn-punct">(</span><span class="syn-type">data</span><span class="syn-punct">,</span> <span class="syn-punct">{</span> <span class="syn-type">sessionId</span> <span class="syn-punct">})</span> <span class="syn-keyword">=&gt;</span> <span class="syn-punct">{</span>
+  <span class="syn-keyword">const</span> <span class="syn-const">msg</span> <span class="syn-punct">=</span> <span class="syn-type">data</span><span class="syn-punct">.</span><span class="syn-func">messages</span><span class="syn-punct">[</span><span class="syn-type">0</span><span class="syn-punct">];</span>
+  <span class="syn-func">console</span><span class="syn-punct">.</span><span class="syn-func">log</span><span class="syn-punct">(</span><span class="syn-string">`New message in </span><span class="syn-keyword">${</span><span class="syn-type">sessionId</span><span class="syn-keyword">}</span><span class="syn-string">`</span><span class="syn-punct">,</span> <span class="syn-const">msg</span><span class="syn-punct">);</span>
+<span class="syn-punct">});</span></code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Divider -->
+    <div class="max-w-6xl mx-auto px-6">
+        <div class="h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent"></div>
+    </div>
+
+    <!-- Install Section -->
+    <section id="install" class="relative z-10 py-24 md:py-32">
+        <div class="max-w-6xl mx-auto px-6">
+            <div class="max-w-2xl mx-auto text-center fade-up">
+                <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-4">
+                    Start building
+                    <span class="text-brand-400">today</span>
+                </h2>
+                <p class="text-slate-400 text-lg mb-10">
+                    Install the package and have your first multi-session WhatsApp bot running in minutes.
+                </p>
+
+                <!-- Install tabs -->
+                <div class="inline-flex rounded-xl border border-slate-800/60 bg-slate-900/40 backdrop-blur-sm p-1 mb-8">
+                    <button onclick="switchTab('npm')" id="tab-npm" class="px-5 py-2 rounded-lg text-sm font-medium bg-brand-600 text-white transition-all">npm</button>
+                    <button onclick="switchTab('yarn')" id="tab-yarn" class="px-5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 transition-all">yarn</button>
+                    <button onclick="switchTab('bun')" id="tab-bun" class="px-5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 transition-all">bun</button>
+                </div>
+
+                <div class="flex items-center justify-center gap-3 bg-slate-900/80 border border-slate-700/50 rounded-xl px-6 py-4 font-mono text-sm backdrop-blur-sm max-w-lg mx-auto">
+                    <span class="text-brand-400 select-none">$</span>
+                    <code class="text-slate-300" id="install-cmd-section">npm install @dutakey/whatsmulti</code>
+                    <button onclick="copyInstallSection()" class="copy-btn text-slate-500 hover:text-brand-400 ml-auto" title="Copy to clipboard">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <a href="https://github.com/DutaKey/WhatsMulti" target="_blank"
+                       class="inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-500 text-white font-medium rounded-xl px-7 py-3.5 transition-all hover:shadow-lg hover:shadow-brand-600/25">
+                        View Documentation
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
+                        </svg>
+                    </a>
+                    <a href="https://www.npmjs.com/package/@dutakey/whatsmulti" target="_blank"
+                       class="inline-flex items-center justify-center gap-2 border border-slate-700/60 hover:border-slate-600 text-slate-300 hover:text-white font-medium rounded-xl px-7 py-3.5 transition-all">
+                        View on npm
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-slate-800/60">
+        <div class="max-w-6xl mx-auto px-6 py-12">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs">W</div>
+                    <span class="text-sm text-slate-400">
+                        Built by <a href="https://github.com/DutaKey" target="_blank" class="text-slate-300 hover:text-white transition-colors">DutaKey</a>
+                    </span>
+                </div>
+                <div class="flex items-center gap-6 text-sm text-slate-500">
+                    <a href="https://github.com/DutaKey/WhatsMulti/blob/main/LICENSE" target="_blank" class="hover:text-slate-300 transition-colors">MIT License</a>
+                    <a href="https://github.com/DutaKey/WhatsMulti" target="_blank" class="hover:text-slate-300 transition-colors">GitHub</a>
+                    <a href="https://www.npmjs.com/package/@dutakey/whatsmulti" target="_blank" class="hover:text-slate-300 transition-colors">npm</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Copy install command
+        function copyInstall() {
+            navigator.clipboard.writeText('npm install @dutakey/whatsmulti');
+        }
+
+        function copyInstallSection() {
+            const cmd = document.getElementById('install-cmd-section').textContent;
+            navigator.clipboard.writeText(cmd);
+        }
+
+        // Tab switching for package managers
+        const commands = {
+            npm: 'npm install @dutakey/whatsmulti',
+            yarn: 'yarn add @dutakey/whatsmulti',
+            bun: 'bun add @dutakey/whatsmulti',
+        };
+
+        function switchTab(tab) {
+            document.getElementById('install-cmd-section').textContent = commands[tab];
+            ['npm', 'yarn', 'bun'].forEach(t => {
+                const el = document.getElementById('tab-' + t);
+                if (t === tab) {
+                    el.className = 'px-5 py-2 rounded-lg text-sm font-medium bg-brand-600 text-white transition-all';
+                } else {
+                    el.className = 'px-5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 transition-all';
+                }
+            });
+        }
+
+        // Scroll-triggered fade-in
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+        document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+    </script>
+
+</body>
+</html>
