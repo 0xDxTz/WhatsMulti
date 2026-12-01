@@ -512,14 +512,15 @@ await client.start('support');
 await mcp.serveStdio(); // or mcp.handle(jsonRpcMessage) behind your own transport
 ```
 
-| Tool                        | Does                                                  |
-| --------------------------- | ----------------------------------------------------- |
-| `whatsapp_list_sessions`    | sessions, their state and own number                  |
-| `whatsapp_session_status`   | one session, with its queued sends                    |
-| `whatsapp_send_text`        | send a text — hidden when `readOnly`                  |
-| `whatsapp_read_messages`    | recent incoming text, with a cursor to page forward   |
-| `whatsapp_wait_for_message` | block until a reply arrives, or time out              |
-| `whatsapp_pair`             | create, start and return a pairing code — opt-in only |
+| Tool                        | Does                                                         |
+| --------------------------- | ------------------------------------------------------------ |
+| `whatsapp_list_sessions`    | sessions, their state and own number                         |
+| `whatsapp_session_status`   | one session, with its queued sends                           |
+| `whatsapp_send_text`        | send a text — hidden when `readOnly`                         |
+| `whatsapp_list_chats`       | recent chats: who, last message, how many new since a cursor |
+| `whatsapp_read_messages`    | recent incoming text, with a cursor to page forward          |
+| `whatsapp_wait_for_message` | block until a reply arrives, or time out                     |
+| `whatsapp_pair`             | create, start and return a pairing code — opt-in only        |
 
 Incoming messages are kept in a bounded in-memory window (`inboxSize`, default 500)
 so an agent can read what was said; this is still not a message store, and a restart

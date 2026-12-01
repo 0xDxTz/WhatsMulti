@@ -17,6 +17,8 @@ Versions are set by hand. `semantic-release` was removed in v2 — see
   cursor, wait for a reply, and (opt-in) link a number with a pairing code.
   Dependency-free JSON-RPC over stdio; scoped with `sessions`, `readOnly` and
   `allowPairing`.
+- `whatsapp_list_chats` MCP tool: recent chats with their last message and a count
+  of new incoming messages since a cursor, so an agent can see what needs an answer.
 - `whatsmulti-mcp` bin: the same server, configured from the environment, for agent
   hosts that launch a command.
 - `client.waitFor(event, { sessionId, filter, timeoutMs, signal })`: resolves with the

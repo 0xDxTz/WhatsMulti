@@ -9,6 +9,7 @@ export type ToolName =
     | 'whatsapp_session_status'
     | 'whatsapp_send_text'
     | 'whatsapp_read_messages'
+    | 'whatsapp_list_chats'
     | 'whatsapp_wait_for_message'
     | 'whatsapp_pair';
 
@@ -95,6 +96,24 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
                 afterSeq: { type: 'integer', minimum: 0, description: 'Only messages after this cursor.' },
                 limit: { type: 'integer', minimum: 1, maximum: 200, default: 20 },
                 includeOwn: { type: 'boolean', default: false, description: 'Include messages this account sent.' },
+            },
+            additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    {
+        name: 'whatsapp_list_chats',
+        title: 'List recent WhatsApp chats',
+        description:
+            'Summarises the chats active since this server started, most recent first: who, the last message, ' +
+            'and how many incoming messages arrived after afterSeq. Start here to see what needs an answer, ' +
+            'then read one chat with whatsapp_read_messages.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                sessionId,
+                afterSeq: { type: 'integer', minimum: 0, description: 'Count only messages after this cursor.' },
+                limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
             },
             additionalProperties: false,
         },

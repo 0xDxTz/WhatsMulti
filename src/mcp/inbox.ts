@@ -40,6 +40,20 @@ export interface InboxQuery {
     readonly includeOwn?: boolean | undefined;
 }
 
+export interface ChatSummary {
+    readonly sessionId: string;
+    readonly chat: string;
+    readonly chatAlt: string | null;
+    /** The sender's push name, from their latest message, when they set one. */
+    readonly name: string | null;
+    readonly lastText: string;
+    readonly lastFromMe: boolean;
+    readonly lastSeq: number;
+    readonly lastAt: number;
+    /** Incoming messages after the query's `afterSeq`; all of them without one. */
+    readonly incoming: number;
+}
+
 export class Inbox {
     readonly #capacity: number;
     readonly #entries: InboxMessage[] = [];
@@ -79,6 +93,35 @@ export class Inbox {
         );
         // After a cursor, page forward from it; without one, show the newest.
         return query.afterSeq === undefined ? matches.slice(-limit) : matches.slice(0, limit);
+    }
+
+    /**
+     * One row per chat seen in the window, most recently active first: who it is,
+     * the last thing said, and how many incoming messages arrived after `afterSeq`.
+     */
+    chats(
+        query: { sessionId?: string | undefined; afterSeq?: number | undefined; limit?: number | undefined } = {}
+    ): ChatSummary[] {
+        const { sessionId, afterSeq = 0, limit = 20 } = query;
+        const byChat = new Map<string, ChatSummary>();
+        for (const m of this.#entries) {
+            if (sessionId !== undefined && m.sessionId !== sessionId) continue;
+            const key = `${m.sessionId}\u0000${m.chat}`;
+            const previous = byChat.get(key);
+            const incoming = (previous?.incoming ?? 0) + (!m.fromMe && m.seq > afterSeq ? 1 : 0);
+            byChat.set(key, {
+                sessionId: m.sessionId,
+                chat: m.chat,
+                chatAlt: m.chatAlt ?? previous?.chatAlt ?? null,
+                name: (m.fromMe ? null : m.pushName) ?? previous?.name ?? null,
+                lastText: m.text,
+                lastFromMe: m.fromMe,
+                lastSeq: m.seq,
+                lastAt: m.timestamp,
+                incoming,
+            });
+        }
+        return [...byChat.values()].sort((a, b) => b.lastSeq - a.lastSeq).slice(0, limit);
     }
 
     clear(): void {

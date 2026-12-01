@@ -27,7 +27,7 @@ import { normalizeJid, parseJid } from '../messaging/jid.js';
 import { extractText, Inbox, type InboxMessage } from './inbox.js';
 import { TOOL_DEFINITIONS, type ToolDefinition, type ToolName } from './tools.js';
 
-export { extractText, Inbox, type InboxMessage, type InboxQuery } from './inbox.js';
+export { extractText, Inbox, type ChatSummary, type InboxMessage, type InboxQuery } from './inbox.js';
 export { TOOL_DEFINITIONS, type ToolDefinition, type ToolName } from './tools.js';
 
 /** The newest revision this server implements; older clients are answered in kind. */
@@ -211,6 +211,17 @@ export function createMcpServer(options: McpServerOptions): McpServer {
                 includeOwn: args['includeOwn'] === true,
             });
             return Promise.resolve({ messages, cursor: messages.at(-1)?.seq ?? inbox.lastSeq });
+        },
+
+        whatsapp_list_chats: (args) => {
+            const sessionId = optionalStringArg(args, 'sessionId');
+            if (sessionId !== undefined) requireSession(args);
+            const chats = inbox.chats({
+                ...(args['afterSeq'] === undefined ? {} : { afterSeq: intArg(args, 'afterSeq', 0) }),
+                limit: intArg(args, 'limit', 20, 1, 100),
+                ...(sessionId === undefined ? {} : { sessionId }),
+            });
+            return Promise.resolve({ chats, cursor: inbox.lastSeq });
         },
 
         whatsapp_wait_for_message: async (args) => {

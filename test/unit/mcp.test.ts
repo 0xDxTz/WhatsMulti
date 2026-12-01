@@ -171,6 +171,28 @@ describe('tools', () => {
         expect((oneChat.structuredContent as { messages: unknown[] }).messages).toHaveLength(2);
     });
 
+    it('summarises chats, most recent first, counting incoming after a cursor', async () => {
+        const { driver, mcp } = await setup();
+        await incoming(driver, '628111000111@s.whatsapp.net', 'one');
+        await incoming(driver, '628222000222@s.whatsapp.net', 'two');
+        await incoming(driver, '628111000111@s.whatsapp.net', 'three');
+
+        const all = (await mcp.callTool('whatsapp_list_chats', {})).structuredContent as {
+            chats: { chat: string; lastText: string; incoming: number; name: string | null }[];
+            cursor: number;
+        };
+        expect(all.chats.map((c) => [c.chat, c.lastText, c.incoming])).toEqual([
+            ['628111000111@s.whatsapp.net', 'three', 2],
+            ['628222000222@s.whatsapp.net', 'two', 1],
+        ]);
+        expect(all.chats[0]?.name).toBe('Budi');
+
+        await incoming(driver, '628222000222@s.whatsapp.net', 'four');
+        const since = (await mcp.callTool('whatsapp_list_chats', { afterSeq: all.cursor, limit: 1 }))
+            .structuredContent as { chats: { lastText: string; incoming: number }[] };
+        expect(since.chats).toEqual([expect.objectContaining({ lastText: 'four', incoming: 1 })]);
+    });
+
     it('matches a chat by its phone-number JID when it arrives addressed by LID', async () => {
         const { driver, mcp } = await setup();
         await driver.last.deliver({
