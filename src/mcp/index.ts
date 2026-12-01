@@ -150,6 +150,7 @@ export function createMcpServer(options: McpServerOptions): McpServer {
                 sessionId: meta.sessionId,
                 id: message.key.id ?? '',
                 chat,
+                chatAlt: bareJid(message.key.remoteJidAlt),
                 from: message.key.fromMe === true ? 'me' : (message.key.participant ?? chat),
                 fromMe: message.key.fromMe === true,
                 pushName: message.pushName ?? null,
@@ -171,12 +172,10 @@ export function createMcpServer(options: McpServerOptions): McpServer {
 
     const sessionSummary = (sessionId: string): Record<string, unknown> => {
         const session = client.session(sessionId);
-        const raw = session.socket?.user?.id;
-        const parsed = typeof raw === 'string' ? parseJid(raw) : null;
         return {
             id: sessionId,
             state: session.state,
-            jid: parsed === null ? null : `${parsed.user}@${parsed.server}`,
+            jid: bareJid(session.socket?.user?.id),
             queued: session.queueSize,
         };
     };
@@ -224,7 +223,7 @@ export function createMcpServer(options: McpServerOptions): McpServer {
             const match = (m: InboxMessage): boolean =>
                 !m.fromMe &&
                 (sessionId === undefined || m.sessionId === sessionId) &&
-                (chat === undefined || m.chat === chat);
+                (chat === undefined || m.chat === chat || m.chatAlt === chat);
 
             try {
                 await client.waitFor('messages.upsert', {
@@ -419,6 +418,13 @@ function toJid(input: string): string {
     } catch (error) {
         throw new ToolInputError(`not a usable phone number or JID: ${describeError(error)}`);
     }
+}
+
+/** A JID without its device suffix, or null for anything that is not one. */
+function bareJid(input: string | null | undefined): string | null {
+    if (typeof input !== 'string') return null;
+    const parsed = parseJid(input);
+    return parsed === null ? null : `${parsed.user}@${parsed.server}`;
 }
 
 function toMillis(value: unknown): number | undefined {

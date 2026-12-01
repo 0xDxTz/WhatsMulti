@@ -14,6 +14,12 @@ export interface InboxMessage {
     readonly id: string;
     /** The chat JID: a person, a group or a channel. */
     readonly chat: string;
+    /**
+     * The same chat under its other identity, when the driver reports one. Baileys 7
+     * addresses many one-to-one chats by LID (`...@lid`) and carries the phone-number
+     * JID beside it, or the other way round; a filter matches either.
+     */
+    readonly chatAlt: string | null;
     /** `'me'` for our own messages; otherwise the sender JID (the participant, in a group). */
     readonly from: string;
     readonly fromMe: boolean;
@@ -69,7 +75,7 @@ export class Inbox {
                 m.seq > afterSeq &&
                 (includeOwn || !m.fromMe) &&
                 (sessionId === undefined || m.sessionId === sessionId) &&
-                (chat === undefined || m.chat === chat)
+                (chat === undefined || m.chat === chat || m.chatAlt === chat)
         );
         // After a cursor, page forward from it; without one, show the newest.
         return query.afterSeq === undefined ? matches.slice(-limit) : matches.slice(0, limit);

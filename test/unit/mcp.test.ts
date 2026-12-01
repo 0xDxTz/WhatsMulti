@@ -171,6 +171,33 @@ describe('tools', () => {
         expect((oneChat.structuredContent as { messages: unknown[] }).messages).toHaveLength(2);
     });
 
+    it('matches a chat by its phone-number JID when it arrives addressed by LID', async () => {
+        const { driver, mcp } = await setup();
+        await driver.last.deliver({
+            'messages.upsert': {
+                type: 'notify',
+                messages: [
+                    {
+                        key: {
+                            remoteJid: '123456789012345@lid',
+                            remoteJidAlt: '628444000444@s.whatsapp.net',
+                            id: 'L1',
+                            fromMe: false,
+                        },
+                        message: { conversation: 'via lid' },
+                    },
+                ],
+            },
+        } as never);
+        const byPhone = await mcp.callTool('whatsapp_read_messages', { chat: '628444000444' });
+        const byLid = await mcp.callTool('whatsapp_read_messages', { chat: '123456789012345@lid' });
+        for (const result of [byPhone, byLid]) {
+            expect((result.structuredContent as { messages: { text: string }[] }).messages.map((m) => m.text)).toEqual([
+                'via lid',
+            ]);
+        }
+    });
+
     it('waits for the next incoming message, and times out cleanly', async () => {
         const { client, driver, mcp } = await setup();
         const waiting = mcp.callTool('whatsapp_wait_for_message', { chat: '628333000333', timeoutMs: 1_000 });
@@ -234,7 +261,16 @@ describe('stdio transport', () => {
 describe('inbox', () => {
     it('is bounded and numbers every entry', () => {
         const inbox = new Inbox(2);
-        const base = { sessionId: 'a', id: '', chat: 'c', from: 'c', fromMe: false, pushName: null, timestamp: 0 };
+        const base = {
+            sessionId: 'a',
+            id: '',
+            chat: 'c',
+            chatAlt: null,
+            from: 'c',
+            fromMe: false,
+            pushName: null,
+            timestamp: 0,
+        };
         inbox.push({ ...base, text: '1' });
         inbox.push({ ...base, text: '2' });
         inbox.push({ ...base, text: '3', fromMe: true });
