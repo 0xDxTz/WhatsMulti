@@ -70,6 +70,10 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
                 sessionId,
                 to: chat,
                 text: { type: 'string', description: 'The message body. Max 4096 characters.' },
+                typing: {
+                    type: 'boolean',
+                    description: 'Show "typing..." for a human-plausible time before sending. Slower, more natural.',
+                },
             },
             required: ['sessionId', 'to', 'text'],
             additionalProperties: false,

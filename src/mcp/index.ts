@@ -58,6 +58,12 @@ export interface McpServerOptions {
      * agent that can do it unprompted can attach a number nobody meant to attach.
      */
     readonly allowPairing?: boolean | undefined;
+    /**
+     * Default for the send tool's `typing` argument: show "typing..." for a time sized
+     * to the text before sending (see `client.sendAsHuman`). Off by default, since it
+     * makes the tool call take that long.
+     */
+    readonly typing?: boolean | undefined;
     /** Recent text messages kept for `whatsapp_read_messages`, across every session. */
     readonly inboxSize?: number | undefined;
     /** Extra guidance handed to the agent in the `initialize` result. */
@@ -187,7 +193,10 @@ export function createMcpServer(options: McpServerOptions): McpServer {
             if (text.length > MAX_TEXT_LENGTH) {
                 throw new ToolInputError(`text is longer than ${MAX_TEXT_LENGTH} characters`);
             }
-            const sent = await client.send(sessionId, to, { text });
+            const typing = args['typing'] === undefined ? options.typing === true : args['typing'] === true;
+            const sent = typing
+                ? await client.sendAsHuman(sessionId, to, { text })
+                : await client.send(sessionId, to, { text });
             return { sent: true, sessionId, to, id: sent.key.id ?? null };
         },
 

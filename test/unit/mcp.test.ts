@@ -131,6 +131,13 @@ describe('tools', () => {
         expect(driver.last.sent).toEqual([['628123456789@s.whatsapp.net', { text: 'halo' }]]);
     });
 
+    it('can type before sending', async () => {
+        const { driver, mcp } = await setup();
+        await mcp.callTool('whatsapp_send_text', { sessionId: 'a', to: '628123456789', text: 'ok', typing: true });
+        expect(driver.last.presence.map(([type]) => type)).toEqual(['composing', 'paused']);
+        expect(driver.last.sent).toHaveLength(1);
+    });
+
     it('reports bad input as a tool error, not a protocol error', async () => {
         const { mcp } = await setup();
         const empty = await mcp.callTool('whatsapp_send_text', { sessionId: 'a', to: '628123456789', text: '  ' });
