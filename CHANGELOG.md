@@ -21,6 +21,11 @@ Versions are set by hand. `semantic-release` was removed in v2 — see
   hosts that launch a command.
 - `client.waitFor(event, { sessionId, filter, timeoutMs, signal })`: resolves with the
   next matching event and always detaches its listener.
+- `client.sendAsHuman(sessionId, to, content, options)`: shows "typing..." for a
+  jittered, text-sized time before sending; abortable, and presence failures never
+  block the message. `typingDelay()` and `typedText()` expose the estimate. The MCP
+  send tool takes a `typing` flag for the same thing.
+- `examples/mcp.ts`: one number scoped to an agent, typing before it replies.
 - `client.waitForState(sessionId, state)`: resolves once a session reaches a state, and
   fails fast when it lands in a different terminal one.
 

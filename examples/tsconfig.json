@@ -16,6 +16,7 @@
             "whatsmulti/redis": ["../src/adapters/redis/index.ts"],
             "whatsmulti/sql": ["../src/adapters/sql/index.ts"],
             "whatsmulti/webhook": ["../src/webhook/index.ts"],
+            "whatsmulti/mcp": ["../src/mcp/index.ts"],
             "whatsmulti/server": ["../src/server/index.ts"]
         }
     },

@@ -25,6 +25,7 @@ suspects it.
 | [`webhook.ts`](webhook.ts)                   | Signed, ordered, retrying HTTP forwarding                        |
 | [`webhook-receiver.ts`](webhook-receiver.ts) | The other end: verifying a signature before trusting the payload |
 | [`server.ts`](server.ts)                     | The REST + SSE control plane behind a bearer token               |
+| [`mcp.ts`](mcp.ts)                           | One number as MCP tools for an AI agent, scoped and typing first |
 
 `cluster-redis.ts` needs a Redis; `webhook.ts` and `webhook-receiver.ts` are meant to
 run as a pair. Everything else runs against nothing but a phone.

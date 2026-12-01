@@ -262,6 +262,17 @@ new WhatsMulti({
 });
 ```
 
+Replies that land in zero milliseconds, every time, read as automated. `sendAsHuman`
+shows "typing..." for a time sized to the text — with jitter, clamped to a floor and a
+ceiling — then sends. The pause happens before the message joins the queue, so it never
+holds up other sends:
+
+```ts
+await client.sendAsHuman('sales', '628123456789', { text: 'Sure, one moment.' });
+await client.sendAsHuman('sales', jid, { text }, { charsPerSecond: 8, maxMs: 5_000 });
+await client.sendAsHuman('sales', jid, { text }, { typingMs: 1_500, signal });
+```
+
 Media:
 
 ```ts
