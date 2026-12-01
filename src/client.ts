@@ -20,7 +20,8 @@ import type {
 import { resolveConfig, type ResolvedConfig, type WhatsMultiConfig } from './config.js';
 import { WhatsMultiError, describeError } from './errors.js';
 import { WMEventEmitter } from './events/emitter.js';
-import type { EventBatchListener, EventListener, EventName } from './events/types.js';
+import type { EventBatchListener, EventListener, EventMap, EventMeta, EventName } from './events/types.js';
+import { TERMINAL_STATES, type SessionState } from './generated/index.js';
 import { memoryLock, type LockProvider } from './lock.js';
 import { resolveLogger, type Logger } from './logger.js';
 import { PluginRegistry, type Plugin } from './plugin.js';
@@ -61,6 +62,22 @@ export interface WhatsMultiOptions extends WhatsMultiConfig {
     readonly maxListeners?: number | undefined;
     /** Replaced in tests by a scripted socket. */
     readonly socketFactory?: SocketFactory | undefined;
+}
+
+export interface WaitForOptions<K extends EventName> {
+    /** Only events from this session count. */
+    readonly sessionId?: string | undefined;
+    /** Only events this returns true for count. A throw rejects the wait. */
+    readonly filter?: ((data: EventMap[K], meta: EventMeta) => boolean) | undefined;
+    /** Rejects with `TIMEOUT` after this long. Unset or 0 waits forever. */
+    readonly timeoutMs?: number | undefined;
+    /** Aborting rejects with the signal's reason and detaches the listener. */
+    readonly signal?: AbortSignal | undefined;
+}
+
+export interface WaitedEvent<K extends EventName> {
+    readonly data: EventMap[K];
+    readonly meta: EventMeta;
 }
 
 export class WhatsMulti {
@@ -317,6 +334,92 @@ export class WhatsMulti {
     off<K extends EventName>(event: K, listener: EventListener<K>): this {
         this.#emitter.off(event, listener);
         return this;
+    }
+
+    /**
+     * Resolves with the next `event` that passes `sessionId` and `filter`.
+     *
+     * The listener is attached before this returns, so an event emitted by a call made
+     * right after it -- `const opened = client.waitFor('session.state'); await
+     * client.start(id)` -- is never missed. It is always detached again: on match, on
+     * timeout, on abort, and when the filter throws.
+     */
+    waitFor<K extends EventName>(event: K, options: WaitForOptions<K> = {}): Promise<WaitedEvent<K>> {
+        this.#assertAlive();
+        const { sessionId, filter, timeoutMs, signal } = options;
+
+        return new Promise<WaitedEvent<K>>((resolve, reject) => {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+
+            const cleanup = (): void => {
+                this.#emitter.off(event, listener);
+                if (timer !== undefined) clearTimeout(timer);
+                signal?.removeEventListener('abort', onAbort);
+            };
+            const fail = (error: unknown): void => {
+                cleanup();
+                reject(error instanceof Error ? error : new Error(String(error)));
+            };
+            const onAbort = (): void => fail(signal?.reason ?? new Error('aborted'));
+
+            const listener: EventListener<K> = (data, meta) => {
+                if (sessionId !== undefined && meta.sessionId !== sessionId) return;
+                try {
+                    if (filter !== undefined && !filter(data, meta)) return;
+                } catch (error) {
+                    fail(error);
+                    return;
+                }
+                cleanup();
+                resolve({ data, meta });
+            };
+
+            if (signal?.aborted === true) {
+                onAbort();
+                return;
+            }
+            this.#emitter.on(event, listener);
+            signal?.addEventListener('abort', onAbort, { once: true });
+            if (timeoutMs !== undefined && timeoutMs > 0) {
+                timer = setTimeout(() => {
+                    fail(
+                        new WhatsMultiError('TIMEOUT', {
+                            ...(sessionId === undefined ? {} : { sessionId }),
+                            params: { operation: `waitFor(${event})`, timeoutMs },
+                        })
+                    );
+                }, timeoutMs);
+            }
+        });
+    }
+
+    /**
+     * Resolves once a session is in `state` -- immediately if it already is. The usual
+     * use is `await client.waitForState(id, 'open')` after `start()`, which resolves
+     * once the socket is wired, not once the phone has scanned.
+     *
+     * Rejects early with `ILLEGAL_TRANSITION` when the session lands in a terminal
+     * state other than the one asked for: from there the wait could never succeed.
+     */
+    async waitForState(
+        sessionId: string,
+        state: SessionState,
+        options: Pick<WaitForOptions<'session.state'>, 'timeoutMs' | 'signal'> = {}
+    ): Promise<void> {
+        this.#assertAlive();
+        if (this.session(sessionId).state === state) return;
+
+        const { data } = await this.waitFor('session.state', {
+            ...options,
+            sessionId,
+            filter: ({ to }) => to === state || TERMINAL_STATES.includes(to),
+        });
+        if (data.to !== state) {
+            throw new WhatsMultiError('ILLEGAL_TRANSITION', {
+                sessionId,
+                params: { from: data.to, trigger: `waitForState(${state})` },
+            });
+        }
     }
 
     /** Catch-all over the driver's buffered batch. Returns an unsubscribe function. */
