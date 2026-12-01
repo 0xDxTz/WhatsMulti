@@ -32,6 +32,8 @@ export const LAYERS = {
     // the client's business, and a server that reached them would be a second, subtly
     // different way to run a session.
     'src/server/**': ['session', 'auth', 'compat'],
+    // The MCP server is the same kind of shell, held to the same line.
+    'src/mcp/**': ['session', 'auth', 'compat', 'storage'],
     'src/utils/**': ['session', 'storage', 'auth', 'messaging', 'events', 'plugin', 'client', 'compat'],
     // The lock contract is a leaf, like storage: adapters implement it, and it must
     // not reach back into the session layer that consumes it.
