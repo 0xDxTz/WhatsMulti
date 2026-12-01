@@ -251,10 +251,13 @@ export function createMcpServer(options: McpServerOptions): McpServer {
             const session = await client.ensureSession(sessionId);
             if (session.state === 'open') return { sessionId, alreadyPaired: true };
 
+            // Attached before start() so the first QR cannot slip past, and marked
+            // handled at once so a start() that throws does not leave it to reject,
+            // unobserved, thirty seconds later.
             const firstQr = client.waitFor('qr', { sessionId, timeoutMs: 30_000 });
+            firstQr.catch(() => undefined);
             if (session.state === 'idle' || session.state === 'closed') await client.start(sessionId);
             if (session.state !== 'awaiting_scan') await firstQr;
-            else void firstQr.catch(() => undefined);
             const code = await client.requestPairingCode(sessionId, phoneNumber);
             return {
                 sessionId,

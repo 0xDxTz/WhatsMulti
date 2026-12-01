@@ -11,7 +11,8 @@
         "src/adapters/redis/index.ts",
         "src/adapters/sql/index.ts",
         "src/webhook/index.ts",
-        "src/server/index.ts"
+        "src/server/index.ts",
+        "src/mcp/index.ts"
     ],
     "tsconfig": "tsconfig.build.json",
     "out": "docs/api",
