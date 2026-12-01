@@ -37,9 +37,16 @@
             "types": "./dist/server/index.d.ts",
             "default": "./dist/server/index.js"
         },
+        "./mcp": {
+            "types": "./dist/mcp/index.d.ts",
+            "default": "./dist/mcp/index.js"
+        },
         "./package.json": "./package.json"
     },
     "types": "./dist/index.d.ts",
+    "bin": {
+        "whatsmulti-mcp": "./dist/bin/mcp.js"
+    },
     "sideEffects": false,
     "files": [
         "dist",
@@ -134,7 +141,10 @@
         "whatsapp",
         "baileys",
         "multi-session",
-        "whatsapp-api"
+        "whatsapp-api",
+        "mcp",
+        "model-context-protocol",
+        "ai-agent"
     ],
     "bugs": {
         "url": "https://github.com/0xDxTz/WhatsMulti/issues"

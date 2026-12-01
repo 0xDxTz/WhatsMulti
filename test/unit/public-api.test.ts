@@ -9,6 +9,7 @@ import * as sqlAdapter from '../../src/adapters/sql/index.js';
 import * as qr from '../../src/qr/index.js';
 import * as serverEntry from '../../src/server/index.js';
 import * as webhookEntry from '../../src/webhook/index.js';
+import * as mcpEntry from '../../src/mcp/index.js';
 import { ERROR_CODES, LIFECYCLE_EVENTS } from '../../src/generated/index.js';
 
 /**
@@ -318,5 +319,37 @@ describe('the server entry point', () => {
 
     it('stays out of the main entry point', () => {
         expect(Object.keys(api)).not.toContain('createServer');
+    });
+});
+
+/**
+ * The MCP server. Its own subpath, and dependency-free: it speaks JSON-RPC by hand
+ * so that wiring an agent to a session installs nothing.
+ */
+describe('the mcp entry point', () => {
+    it('exports the factory, the inbox and the tool catalogue', () => {
+        expect(Object.keys(mcpEntry).sort()).toEqual([
+            'Inbox',
+            'MCP_PROTOCOL_VERSION',
+            'TOOL_DEFINITIONS',
+            'createMcpServer',
+            'extractText',
+        ]);
+    });
+
+    it('is published on the exports map and as a bin', () => {
+        const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
+            exports: Record<string, unknown>;
+            bin: Record<string, string>;
+        };
+        expect(manifest.exports['./mcp']).toEqual({
+            types: './dist/mcp/index.d.ts',
+            default: './dist/mcp/index.js',
+        });
+        expect(manifest.bin['whatsmulti-mcp']).toBe('./dist/bin/mcp.js');
+    });
+
+    it('stays out of the main entry point', () => {
+        expect(Object.keys(api)).not.toContain('createMcpServer');
     });
 });
