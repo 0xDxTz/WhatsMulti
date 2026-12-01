@@ -17,6 +17,8 @@ export class FakeSocket {
     loggedOut = false;
     pairingRequests: string[] = [];
     sent: [string, AnyMessageContent][] = [];
+    presence: [string, string | undefined][] = [];
+    presenceError: Error | undefined;
 
     /** Set to make the matching call reject. */
     endError: Error | undefined;
@@ -58,6 +60,10 @@ export class FakeSocket {
                 if (this.sendError !== undefined) throw this.sendError;
                 this.sent.push([jid, content]);
                 return { key: { id: `MSG${this.sent.length}`, remoteJid: jid } } as unknown as WAMessage;
+            },
+            sendPresenceUpdate: (type: string, jid?: string): Promise<void> => {
+                this.presence.push([type, jid]);
+                return this.presenceError === undefined ? Promise.resolve() : Promise.reject(this.presenceError);
             },
             updateMediaMessage: (msg: WAMessage): Promise<WAMessage> => Promise.resolve(msg),
             user: undefined,

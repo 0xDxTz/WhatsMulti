@@ -121,6 +121,8 @@ describe('public surface', () => {
         'normalizePhoneNumber',
         'parseJid',
         'sendMessage',
+        'typedText',
+        'typingDelay',
         // utilities
         'mapLimit',
         'withTimeout',

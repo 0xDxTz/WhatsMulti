@@ -191,8 +191,17 @@ export {
     normalizePhoneNumber,
     parseJid,
     sendMessage,
+    typedText,
+    typingDelay,
 } from './messaging/index.js';
-export type { DownloadRequest, KnownServer, ParsedJid, SendQueueOptions, SendRequest } from './messaging/index.js';
+export type {
+    DownloadRequest,
+    KnownServer,
+    ParsedJid,
+    SendQueueOptions,
+    SendRequest,
+    TypingOptions,
+} from './messaging/index.js';
 
 // --- utilities ---------------------------------------------------------------------
 export { backoffDelay } from './utils/backoff.js';

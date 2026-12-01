@@ -24,6 +24,8 @@ import type { EventBatchListener, EventListener, EventMap, EventMeta, EventName 
 import { TERMINAL_STATES, type SessionState } from './generated/index.js';
 import { memoryLock, type LockProvider } from './lock.js';
 import { resolveLogger, type Logger } from './logger.js';
+import { normalizeJid } from './messaging/jid.js';
+import { typingDelay, type TypingOptions } from './messaging/typing.js';
 import { PluginRegistry, type Plugin } from './plugin.js';
 import { printQr } from './qr/index.js';
 import { SessionManager, type CreateSessionOptions } from './session/manager.js';
@@ -293,6 +295,40 @@ export class WhatsMulti {
         return this.#manager.send(sessionId, to, content, options);
     }
 
+    /**
+     * Sends the way a person would: "typing..." in the chat for a time sized to the
+     * text, then the message. Resolves once it is sent, so it takes that long.
+     *
+     * The pause happens before the message joins the session queue, so it never holds
+     * up other sends. Presence is best effort: a failure to show it is logged and the
+     * message still goes out.
+     */
+    async sendAsHuman(
+        sessionId: string,
+        to: string,
+        content: AnyMessageContent,
+        options: TypingOptions & { readonly signal?: AbortSignal | undefined } = {},
+        sendOptions?: MiscMessageGenerationOptions
+    ): Promise<WAMessage> {
+        this.#assertAlive();
+        const jid = normalizeJid(to);
+        const socket = this.session(sessionId).socket;
+
+        if (socket !== undefined) {
+            const presence = (state: 'composing' | 'paused'): Promise<void> =>
+                socket.sendPresenceUpdate(state, jid).catch((error: unknown) => {
+                    this.#logger.debug({ sessionId, detail: describeError(error) }, `presence ${state} failed`);
+                });
+            await presence('composing');
+            try {
+                await sleep(typingDelay(content, options), options.signal);
+            } finally {
+                await presence('paused');
+            }
+        }
+        return this.send(sessionId, jid, content, sendOptions);
+    }
+
     async downloadMedia(sessionId: string, message: WAMessage, options?: MediaDownloadOptions): Promise<Buffer> {
         this.#assertAlive();
         return this.session(sessionId).downloadMedia(message, options);
@@ -484,4 +520,22 @@ export class WhatsMulti {
             });
         });
     }
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted === true) {
+            reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'));
+            return;
+        }
+        const onAbort = (): void => {
+            clearTimeout(timer);
+            reject(signal?.reason instanceof Error ? signal.reason : new Error('aborted'));
+        };
+        const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+        }, ms);
+        signal?.addEventListener('abort', onAbort, { once: true });
+    });
 }

@@ -12,3 +12,4 @@ export {
 export { SendQueue, type SendQueueOptions } from './queue.js';
 export { sendMessage, type SendRequest } from './send.js';
 export { downloadMedia, downloadMediaStream, type DownloadRequest } from './media.js';
+export { typedText, typingDelay, type TypingOptions } from './typing.js';
