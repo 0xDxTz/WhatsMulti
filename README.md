@@ -47,6 +47,7 @@ subpath export and costs nothing until it is imported.
 | `whatsmulti/sql`     | PostgreSQL / MySQL / SQLite + lock    | `drizzle-orm` + a driver  |
 | `whatsmulti/webhook` | signed HTTP event forwarder           | none                      |
 | `whatsmulti/server`  | REST + SSE control plane              | `hono`                    |
+| `whatsmulti/mcp`     | MCP server: sessions as agent tools   | none                      |
 
 The core has **zero runtime dependencies**. A missing optional peer throws a typed
 `MISSING_PEER` error naming the exact install command, rather than a module-resolution
@@ -102,8 +103,13 @@ process.on('SIGINT', () => void client.destroy().then(() => process.exit(0)));
 ```
 
 `start()` resolves once the socket is wired, **not** once the connection is open — an
-unpaired session waits in `awaiting_scan` for a scan that may never come. Wait on the
-`open` event, or on `session.state`, for that.
+unpaired session waits in `awaiting_scan` for a scan that may never come. Wait for
+that explicitly:
+
+```ts
+await client.start('personal');
+await client.waitForState('personal', 'open', { timeoutMs: 120_000 });
+```
 
 More in [`examples/`](examples).
 
@@ -441,6 +447,76 @@ receiver.
 Events that never cross the wire (`creds.update`, and friends) are not forwarded, and
 driver-native names are normalised to their canonical wire names — a receiver written
 against the Go build works unchanged.
+
+---
+
+## AI agents (MCP)
+
+`whatsmulti/mcp` exposes your sessions to any agent host that speaks the
+[Model Context Protocol](https://modelcontextprotocol.io) — Claude Desktop, Claude
+Code, Cursor, and the rest — as a handful of tools. It speaks JSON-RPC over stdio by
+hand, so it installs nothing.
+
+### Zero code: the `whatsmulti-mcp` bin
+
+```json
+{
+    "mcpServers": {
+        "whatsapp": {
+            "command": "npx",
+            "args": ["-y", "-p", "whatsmulti", "-p", "@whiskeysockets/baileys", "whatsmulti-mcp"],
+            "env": { "WHATSMULTI_DIR": "/home/me/.whatsmulti", "WHATSMULTI_ALLOW_PAIRING": "1" }
+        }
+    }
+}
+```
+
+Every session stored under `WHATSMULTI_DIR` is loaded and started at boot. Ask the
+agent to link a number and it answers with an 8-character code to enter on the phone.
+
+| Variable                     | Effect                                          |
+| ---------------------------- | ----------------------------------------------- |
+| `WHATSMULTI_DIR`             | storage directory, default `./.whatsmulti`      |
+| `WHATSMULTI_SESSIONS`        | comma-separated allow-list of session ids       |
+| `WHATSMULTI_READONLY=1`      | drop the send tool                              |
+| `WHATSMULTI_ALLOW_PAIRING=1` | expose `whatsapp_pair`                          |
+| `WHATSMULTI_LOG_LEVEL`       | default `warn`; logs go to stderr, never stdout |
+
+### In process
+
+```ts
+import { WhatsMulti } from 'whatsmulti';
+import { createMcpServer } from 'whatsmulti/mcp';
+
+const client = new WhatsMulti();
+const mcp = createMcpServer({
+    client,
+    sessions: ['support'], // the only numbers an agent may see or act as
+    readOnly: false,
+    allowPairing: false,
+});
+
+await client.ensureSession('support');
+await client.start('support');
+await mcp.serveStdio(); // or mcp.handle(jsonRpcMessage) behind your own transport
+```
+
+| Tool                        | Does                                                  |
+| --------------------------- | ----------------------------------------------------- |
+| `whatsapp_list_sessions`    | sessions, their state and own number                  |
+| `whatsapp_session_status`   | one session, with its queued sends                    |
+| `whatsapp_send_text`        | send a text — hidden when `readOnly`                  |
+| `whatsapp_read_messages`    | recent incoming text, with a cursor to page forward   |
+| `whatsapp_wait_for_message` | block until a reply arrives, or time out              |
+| `whatsapp_pair`             | create, start and return a pairing code — opt-in only |
+
+Incoming messages are kept in a bounded in-memory window (`inboxSize`, default 500)
+so an agent can read what was said; this is still not a message store, and a restart
+starts it empty. Captions, disappearing and view-once messages are read as text.
+
+**An agent with `whatsapp_send_text` can message real people.** The tool description
+tells the model to confirm with the user first, but that is advice, not a control: use
+`sessions` to scope it and `readOnly` wherever sending is not the point.
 
 ---
 

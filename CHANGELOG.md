@@ -10,6 +10,20 @@ Versions are set by hand. `semantic-release` was removed in v2 — see
 
 ## [Unreleased]
 
+### Added
+
+- `whatsmulti/mcp`: a Model Context Protocol server that exposes sessions to AI agents
+  as tools — list sessions, read status, send text, read recent messages with a
+  cursor, wait for a reply, and (opt-in) link a number with a pairing code.
+  Dependency-free JSON-RPC over stdio; scoped with `sessions`, `readOnly` and
+  `allowPairing`.
+- `whatsmulti-mcp` bin: the same server, configured from the environment, for agent
+  hosts that launch a command.
+- `client.waitFor(event, { sessionId, filter, timeoutMs, signal })`: resolves with the
+  next matching event and always detaches its listener.
+- `client.waitForState(sessionId, state)`: resolves once a session reaches a state, and
+  fails fast when it lands in a different terminal one.
+
 ## [2.0.0] - 2026-08-26
 
 Promotes `2.0.0-rc.1` to stable. No code changes — same build, same behaviour.
